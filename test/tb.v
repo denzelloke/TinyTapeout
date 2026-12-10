@@ -14,7 +14,10 @@ module tb ();
   end
 
   // Wire up the inputs and outputs:
-  reg clk;
+  // The arcade cocotb tests expect a free-running 40 ns clock.
+  // Their raster tracking uses this simulation period (hardware: 25.2 MHz).
+  reg clk = 1'b0;
+  always #20 clk = ~clk;
   reg rst_n;
   reg ena;
   reg [7:0] ui_in;
