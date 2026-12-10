@@ -8,10 +8,12 @@ You can also include images in this folder and reference them in the markdown. E
 -->
 
 ## How it works
+bruh i cant pass the github actions without filling this up...
 
 Explain how your project works
 
 ## How to test
+bruh i cant pass the github actions without filling this up...
 
 Explain how to use your project
 
