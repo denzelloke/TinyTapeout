@@ -25,6 +25,7 @@ jobs:
 
       - name: Run tests
         run: |
+          python3 test/run_checks.py
           cd test
           make clean
           make

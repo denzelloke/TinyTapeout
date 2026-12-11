@@ -9,13 +9,12 @@ module tb ();
   // Dump the signals to a FST file. You can view it with gtkwave or surfer.
   initial begin
     $dumpfile("tb.fst");
-    $dumpvars(0, tb);
+    $dumpvars(1, tb);
     #1;
   end
 
   // Wire up the inputs and outputs:
-  // The arcade cocotb tests expect a free-running 40 ns clock.
-  // Their raster tracking uses this simulation period (hardware: 25.2 MHz).
+  // External-pin test clock: 25 MHz simulation, 25.2 MHz in hardware.
   reg clk = 1'b0;
   always #20 clk = ~clk;
   reg rst_n;

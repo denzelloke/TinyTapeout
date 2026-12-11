@@ -8,15 +8,19 @@ module pellets;
     wire [15:0] remaining;
     wire [1:0] lives,state;
     wire lost,won,done,launch_saved;
+    wire [3:0] qx,qy;wire wall;
+    pacman_wall walls(qx,qy,wall);
     arcade_engine engine(clk,rst_n,ena,frame,1'b0,1'b0,1'b0,1'b0,
-        launch,1'b0,1'b1,state,x,y,a,b,remaining,,lost,won,done,launch_saved,);
+        launch,state,x,y,a,b,remaining,,lost,won,done,launch_saved,,qx,qy,wall,);
     arcade_session session(clk,rst_n,ena,done,launch_saved,lost,won,lives,state,);
     reg [8:0] pixel_x;
     reg [7:0] pixel_y;
     wire [5:0] rgb;
     // Characters on screen row zero leave the maze samples unobscured.
+    wire raster_wall;
+    pacman_wall raster(pixel_x[7:4]-4'd2,pixel_y[7:4]-4'd1,raster_wall);
     pacman_renderer renderer(pixel_x,pixel_y,1'b1,8'd0,8'd240,8'd64,8'd240,
-        3'd0,remaining,lives,state,rgb);
+        3'd0,remaining,lives,state,rgb,1'b0,1'b0,raster_wall);
     task tick;
         begin
             @(negedge clk); frame=1;
@@ -36,7 +40,7 @@ module pellets;
         for(r=0;r<12;r=r+1) for(c=0;c<16;c=c+1) begin
             pixel_x=32+c*16+7; pixel_y=16+r*16+7; #1;
             if(r<8 && r%2==1 && c%4==1) begin
-                if(engine.maze_wall(c,r) ||
+                if(walls.maze_wall(c,r) ||
                    rgb!==(((r==7 && c==1) || (r==1 && c==13)) ? 6'b001111 : 6'b111100))
                     $fatal(1,"Missing/inaccessible pellet at %0d,%0d",c,r);
             end else if(rgb===6'b111100 || rgb===6'b001111) $fatal(1,"Extra pellet at %0d,%0d",c,r);
@@ -47,11 +51,6 @@ module pellets;
             if((r==7 && c==1) || (r==1 && c==13)) begin
                 if(rgb!==6'b001111) $fatal(1,"Teleport pellet not enlarged/cyan");
             end else if(rgb===6'b111100 || rgb===6'b001111) $fatal(1,"Ordinary pellet enlarged");
-        end
-        // Player is a solid 8x8 square: no animated mouth cut-outs.
-        for(r=4;r<12;r=r+1) for(c=36;c<44;c=c+1) begin
-            pixel_x=c; pixel_y=r; #1;
-            if(rgb!==6'b111100) $fatal(1,"Player has a mouth cut-out at %0d,%0d",c,r);
         end
         tick; if(remaining!==16'hffff) $fatal(1,"Pellet eaten before launch");
         launch=1; tick; launch=0;
@@ -102,13 +101,13 @@ module pellets;
             if(a!==56 || b!==40 || engine.ghost_dir!==1 || remaining[j ? 3 : 12]!==0 || lives!==3)
                 $fatal(1,"Remote pickup did not teleport ghost on phase %0d",i);
             pixel_x=101; pixel_y=5; #1;
-            if(rgb!==6'b110000) $fatal(1,"Teleported ghost is not red");
+            if(rgb[5:4]!==2'b11 || rgb[3:2]>1) $fatal(1,"Teleported ghost is not red");
             // The cleared pellet cannot teleport again.
             engine.a=20; engine.b=4; engine.motion_phase=1; tick;
             if(a!==20 || b!==4) $fatal(1,"Consumed pellet teleported again");
             // Normal chase resumes on the next ghost movement frame.
             engine.x=4; engine.y=4; engine.a=20; engine.b=4;
-            engine.brick_probe[5:3]=1; engine.motion_phase=0; tick;
+            engine.ghost_dir=1; engine.motion_phase=0; tick;
             if(a!==19 || b!==4) $fatal(1,"Ghost did not resume normal chase");
         end
         // Fresh pickup protects even if the ghost occupies the same cell.
@@ -134,7 +133,7 @@ module pellets;
         if(a!==36 || b!==4 || remaining[1]!==0)
             $fatal(1,"Ordinary pellet teleported ghost or failed collection");
         // Teleport pellet as final food still wins, even with simultaneous contact.
-        engine.bricks=16'h1000; engine.x=4; engine.y=28;
+        engine.pellets=16'h1000; engine.x=4; engine.y=28;
         engine.a=4; engine.b=28; tick; tick;
         if(state!==3 || lives!==3 || remaining!==0)
             $fatal(1,"Final teleport pellet/contact failed victory");

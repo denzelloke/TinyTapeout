@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Independent parallel behavioral models, used only for simulation.
 // Positions here use rendering pixels; the DUT uses four-pixel grid units.
-// Ball/maze motion occurs every second PLAY frame, paddles every frame.
-// COARSE_CPU enables the eight-column Pong opponent.
 // Shared life counter and serve/play/game-over/win state machine.
 module reference_session (
     input wire clk, rst_n, ena, frame, launch, lost, won,
@@ -29,90 +27,6 @@ module reference_session (
     end
 endmodule
 
-// Breakout and one-player Pong share the ball, player paddle, movement
-// arithmetic and wall/paddle collisions. Bricks and the CPU remain specific
-// to their respective games; pong_mode is held constant between resets.
-module reference_paddle_game #(parameter COARSE_CPU=0) (
-    input wire clk, rst_n, ena, frame, left, right, pong_mode,
-    input wire [1:0] state,
-    input wire restart,
-    output reg [7:0] paddle, cpu_paddle, ball_x, ball_y,
-    output reg [15:0] bricks,
-    output wire lost, won
-);
-    localparam SERVE=2'd0, PLAY=2'd1;
-    reg dx_right, dy_down;
-    reg motion_phase;
-    always @(posedge clk) begin
-        if (!rst_n) motion_phase <= 0;
-        else if (ena && frame) motion_phase <= state == PLAY ? !motion_phase : 1'b0;
-    end
-    wire [7:0] serve_y = 8'd216;
-    wire [7:0] paddle_next = left == right ? paddle :
-        (left ? ((paddle < 4) ? 8'd0 : paddle - 8'd4) :
-                ((paddle > 220) ? 8'd224 : paddle + 8'd4));
-    wire [7:0] cpu_next = COARSE_CPU ? ((ball_x / 32) * 32) : ball_x[7:5] > cpu_paddle[7:5] && cpu_paddle < 224 ? cpu_paddle + 1'b1 :
-                           ball_x[7:5] < cpu_paddle[7:5] && cpu_paddle > 0 ? cpu_paddle - 1'b1 : cpu_paddle;
-    wire side = dx_right ? ball_x >= 252 : ball_x == 0;
-    wire [7:0] next_x = side ? ball_x :
-        (dx_right ? ball_x + 8'd4 : ball_x - 8'd4);
-    wire [7:0] next_y = dy_down ? ball_y + 8'd4 : ball_y - 8'd4;
-    wire [7:0] leading_y = dy_down ? ball_y + 8'd4 : ball_y - 8'd4;
-    wire [3:0] lookahead_index = {leading_y[4], next_x[7:5]};
-    reg [3:0] brick_index;
-    reg brick_hit;
-    // Positions are stable between frames. Precompute the brick lookup so
-    // the 32:1 read does not extend the frame-update critical path.
-    always @(posedge clk) begin
-        if (!rst_n) begin brick_index <= 0; brick_hit <= 0; end
-        else begin
-            brick_index <= lookahead_index;
-            brick_hit <= leading_y >= 32 && leading_y < 64 && bricks[lookahead_index];
-        end
-    end
-    wire [7:0] paddle_offset = ball_x - paddle;
-    wire [7:0] cpu_offset = ball_x - cpu_paddle;
-    wire player_hit = dy_down && ball_y == 216 && paddle_offset < 32;
-    wire ceiling_hit = !dy_down && ball_y <= 24;
-    wire cpu_hit = ceiling_hit && ball_y > 20 && (COARSE_CPU ? ball_x / 32 == cpu_paddle / 32 : cpu_offset < 32);
-    assign lost = pong_mode ? (ball_y >= 236 || ball_y <= 4) : ball_y >= 236;
-    assign won = !pong_mode && bricks == 0;
-
-    always @(posedge clk) begin
-        if (!rst_n) begin
-            paddle <= 112; cpu_paddle <= COARSE_CPU ? 8'd96 : 8'd112; ball_x <= 128; ball_y <= serve_y;
-            bricks <= 16'hffff;
-            dx_right <= 1; dy_down <= pong_mode;
-        end else if (ena && frame) begin
-            paddle <= paddle_next;
-            if (pong_mode) cpu_paddle <= cpu_next;
-            if (restart) begin
-                paddle <= 112; cpu_paddle <= COARSE_CPU ? 8'd96 : 8'd112; ball_x <= 128; ball_y <= serve_y;
-                bricks <= 16'hffff;
-            end else if (state == SERVE) begin
-                ball_x <= paddle_next + 8'd16; ball_y <= serve_y;
-                dx_right <= 1; dy_down <= pong_mode;
-            end else if (state == PLAY && !lost && !won && !motion_phase) begin
-                ball_x <= next_x;
-                if (side) dx_right <= !dx_right;
-                if (!pong_mode && ceiling_hit) begin
-                    dy_down <= 1;
-                end else if (player_hit) begin
-                    ball_y <= serve_y; dy_down <= 0;
-                    dx_right <= paddle_offset[4];
-                end else if (pong_mode && cpu_hit) begin
-                    ball_y <= 24; dy_down <= 1;
-                    dx_right <= COARSE_CPU ? (cpu_offset[4] ^ ball_x[5]) : cpu_offset[4];
-                end else if (!pong_mode && brick_hit) begin
-                    bricks[brick_index] <= 0;
-                    dy_down <= !dy_down;
-                end else ball_y <= next_y;
-            end
-        end
-    end
-endmodule
-
-// A compact Pacman-style maze. The map is a constant, so it needs no RAM.
 module reference_pacman_game (
     input wire clk, rst_n, ena, frame, left, right, up, down, launch,
     input wire [1:0] state,
