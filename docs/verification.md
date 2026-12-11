@@ -2,7 +2,7 @@
 
 Target remains **Tiny Tapeout GF 26g**, GF180MCU, **one 1×1 tile**.
 Report date: 12 December 2026. The previous revision passed the official build;
-that result does not certify the changed RTL. Fresh physical validation is pending.
+that result does not certify the changed RTL. The first changed layout fits; final 20 MHz physical validation is pending.
 
 ## Current implementation
 
@@ -17,7 +17,10 @@ that result does not certify the changed RTL. Fresh physical validation is pendi
   coordinate bounds are factored before local shape tests to reduce logic.
 - The LCD initialization table treats indices beyond 34 as unreachable. The
   sequencer is tested to issue exactly the same initialization and frame bytes.
-- Tile size, placement target (60%) and clock constraint (39.682 ns) are unchanged.
+- Tile size and placement target (60%) are unchanged. Rated clock is now
+  **20 MHz**, with a **50 ns** constraint. The LFSR terminal is reached after
+  333,332 shifts, generating a tick every 333,333 clocks (approximately 60 Hz).
+  This preserves game speeds and startup waits; SPI becomes 5 MHz / about 4 fps.
 
 ## Local synthesis estimate
 
@@ -27,10 +30,10 @@ library, using `scripts/synth.sh`:
 | Revision | Cell area |
 | --- | ---: |
 | Approved Pacman-only baseline, local mapping | 31,064.2752 µm² |
-| Five levels and numeric score, local mapping | 32,030.1632 µm² |
-| Increase | 965.888 µm² (3.11%) |
+| Five levels and numeric score, local mapping | 32,236.5120 µm² |
+| Increase | 1,172.2368 µm² (3.77%) |
 | Actual baseline core area from official build | 51,967 µm² |
-| New mapped area / baseline core | 61.64% |
+| New mapped area / baseline core | 62.03% |
 
 Local structural checks report zero problems. This estimate exceeds the 60%
 placement target; that target is not the tile's geometric area limit. Placement,
@@ -43,6 +46,8 @@ GitHub GDS run **48841378343**, commit
 `6d5e7d7a54224c1082c35fe966fcccee3666bb44`, completed successfully.
 Downloaded reports show core area 51,967 µm², synthesis area 30,860.1216 µm²,
 zero final route/Magic DRC errors, zero LVS errors and zero reported flow errors.
+The placer automatically raised the requested 60% density to 72% for the
+baseline; 60% is a placement preference, not the physical tile limit.
 Final standard-cell utilization was 80.3194%, including physical implementation
 cells; this is a different metric from the initial placement target.
 
@@ -51,9 +56,21 @@ Despite the successful workflow, its worst slow-corner setup slack was
 not proof of timing closure at every corner. The changed design needs its own
 routed report, including explicit review of setup/hold slack.
 
+## First changed layout (25.2 MHz)
+
+Run **48846962964**, commit `7ba43aea8429fe79e175f353f93dc8df90aeae00`,
+completed its GDS job successfully with zero route/Magic DRC errors, zero LVS
+errors and zero flow errors. The same 51,967 µm² core contains 43,311.3 µm²
+of standard cells (83.3439% final utilization).
+Worst setup slack was −5.6456 ns; worst hold slack was +0.3749 ns.
+
+To satisfy timing without a larger pipeline, the final design targets 20 MHz.
+The divider terminal and production test clock are adjusted together. A fresh
+physical build is required because the changed divider can affect placement.
+
 ## Functional checks
 
-Seven portable RTL suites cover every score 00–16 and level numeral, actual
+Eight portable RTL suites cover every score 00–16 and level numeral, actual
 movement rates, full SPI initialization and 76,800-pixel ordering, held controls,
 level change/reset, menu pause, mid-update enable pause, restart, 50,000 combined
 frames against an independent gameplay/score model, pellet/teleport collision

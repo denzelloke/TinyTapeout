@@ -78,7 +78,7 @@ Leave the dev kit microcontroller pins connected to these LCD signals as inputs.
 
 ## Remaining signals
 
-- clk: **25.2 MHz**; synchronous active-low rst_n reset, clock running during reset.
+- clk: **20 MHz**; synchronous active-low rst_n reset, clock running during reset.
 - ena: supplied by the dev kit; low pauses gameplay/UI while LCD output continues.
 - OUTPUT drives the onboard seven-segment lives indicator: uo[0]=top (3 lives),
   uo[6]=middle (2–3), uo[3]=bottom (1–3). Other outputs are low.
@@ -89,7 +89,7 @@ Leave the dev kit microcontroller pins connected to these LCD signals as inputs.
 
 1. With power off, connect common ground, buttons and LCD using the tables.
 2. Set INPUT DIPs OFF, select this project in the dev kit, enable manual inputs,
-   set 25.2 MHz and release reset after several clock cycles.
+   set 20 MHz and release reset after several clock cycles.
 3. LCD initialization takes about **0.55–0.57 seconds**, then the pause screen is drawn.
 4. The boot/pause screen shows a **yellow level number**, initially **1**.
    **Up/Down** choose levels 1–5. Changing the level resets the score, pellets,
@@ -108,7 +108,7 @@ Leave the dev kit microcontroller pins connected to these LCD signals as inputs.
    [game rules and speed table](info.md#difficulty-selector). There is no stored
    high score, automatic progression or separate map per difficulty.
 
-LCD setup: SPI mode 0, MSB first, **6.3 MHz** at the intended clock; RGB565;
+LCD setup: SPI mode 0, MSB first, **5 MHz** at the intended clock; RGB565;
 MADCTL=0x28 (landscape, BGR), column range 0–319, page range 0–239.
 The driver sends hardware reset, software reset, power/VCOM and frame/display
 configuration, RGB565 selection, sleep-out and display-on with reset waits of eight 60 Hz ticks and software/sleep-out waits of nine ticks. A blank, mirrored or wrong-colour display requires checking the
@@ -116,8 +116,8 @@ exact module controller, straps and initialization before fabrication.
 
 ## Performance and validation limits
 
-Gameplay updates at 60 Hz. Full-screen SPI uploads take about **201 ms**
-(about **5 frames/s**). The engine is independent of LCD transfer, so movement
+Gameplay updates at 60 Hz. Full-screen SPI uploads take about **251 ms**
+(about **4 frames/s**). The engine is independent of LCD transfer, so movement
 follows the selected difficulty but is displayed at a lower frame rate. Graphics are generated
 from live state without a framebuffer; moving objects or menu transitions can
 tear during an upload. Mouth and feet animate with movement, but this is not a 60 fps display.

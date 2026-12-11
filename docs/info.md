@@ -3,7 +3,7 @@
 Pacman runs on a 320×240 landscape ILI9341 SPI colour display. The GF26g order
 has one 1×1 tile. The dedicated engine shares its maze wall decoder with the
 renderer; SPI waits briefly before loading a pixel while gameplay uses that
-decoder. There is no framebuffer. All logic uses the supplied 25.2 MHz clock.
+decoder. There is no framebuffer. All logic uses the supplied 20 MHz clock.
 
 Pacman moves while a direction is held, stopping on release. Turns occur at
 maze-cell boundaries. Direction priority is Left, Right, Up, Down. The ghost
@@ -42,7 +42,7 @@ red/green central bars mark game over/victory.
 | 4 | Hard; equal speeds | 30 | 30 |
 | 5 | Expert; ghost twice as fast | 30 | 60 |
 
-One step is four pixels (one quarter of a maze cell), at the specified 25.2 MHz
+One step is four pixels (one quarter of a maze cell), at the specified 20 MHz
 clock. Even the stationary practice ghost costs a life on contact. These are
 speed presets on the same maze, not five different maps. The intended age and
 challenge balance requires human playtesting; it is not an established rating.

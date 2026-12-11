@@ -12,8 +12,8 @@ module tt_um_denzel_arcade (
 );
   reg [18:0] divider;
   // Maximal-length x^19+x^18+x^17+x^14+1 sequence, seed 1.
-  // Terminal is reached after 419999 shifts: one tick per 420000 clocks.
-  wire tick = divider == 19'h1c4d;
+  // Terminal is reached after 333332 shifts: one tick per 333333 clocks.
+  wire tick = divider == 19'h207d9;
   always @(posedge clk)
     if (!rst_n || tick) divider <= 19'd1;
     else divider <= {divider[17:0], divider[18] ^ divider[17] ^ divider[16] ^ divider[13]};

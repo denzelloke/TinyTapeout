@@ -10,6 +10,7 @@ Run `python3 test/run_checks.py` from any directory with Icarus Verilog on PATH.
 - `compare.v`: 10,000 Pacman frames at each of five levels against an independent
   behavioural reference (50,000 total), including score/popcount equivalence.
 - `pellets.v`: collection, teleport, collision priority, lives, restart and rendering.
+- `timing.v`: two exact 333,333-clock gameplay periods at the rated 20 MHz.
 - `numbers.v`: all decimal scores 00–16 and selector digits 1–5, at pixel level.
 - `difficulty.v`: actual player/ghost coordinate updates at all five rates.
 - `sprites.v`: mouth in four directions, body shading, ghost eyes and animated feet.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 `default_nettype none
-// Mode 0, clk/4 = 6.3 MHz at 25.2 MHz. RGB565, landscape, no framebuffer.
+// Mode 0, clk/4 = 5 MHz at 20 MHz. RGB565, landscape, no framebuffer.
 module ili9341_display #(
     parameter WAIT_TICKS = 8
 ) (
