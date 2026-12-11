@@ -14,9 +14,9 @@ module tb ();
   end
 
   // Wire up the inputs and outputs:
-  // External-pin test clock: 25 MHz simulation, 25.2 MHz in hardware.
+  // External-pin test clock: 20 MHz, matching the rated hardware clock.
   reg clk = 1'b0;
-  always #20 clk = ~clk;
+  always #25 clk = ~clk;
   reg rst_n;
   reg ena;
   reg [7:0] ui_in;

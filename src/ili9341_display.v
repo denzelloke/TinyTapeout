@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 `default_nettype none
-// Mode 0, clk/4 = 6.3 MHz at 25.2 MHz. RGB565, landscape, no framebuffer.
+// Mode 0, clk/4 = 5 MHz at 20 MHz. RGB565, landscape, no framebuffer.
 module ili9341_display #(
     parameter WAIT_TICKS = 8
 ) (
@@ -77,7 +77,7 @@ module ili9341_display #(
       32: command = 9'h100;
       33: command = 9'h1ef;
       34: command = 9'h02c;
-      default: command = 9'h000;
+      default: command = 9'bxxxxxxxxx;  // Unreachable: sequencer uses indices 0..34 only.
     endcase
   end
   always @(posedge clk) begin

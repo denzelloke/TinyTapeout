@@ -2,9 +2,9 @@ project:
   title: "Tiny Colour Pacman"
   author: "Denzel; original design by Calin"
   discord: ""
-  description: "Colour Pacman for ILI9341 SPI TFT with six buttons and animated sprites"
+  description: "Colour Pacman: ILI9341 SPI TFT, five difficulties, decimal score, six buttons"
   language: "Verilog"
-  clock_hz: 25200000
+  clock_hz: 20000000
   tiles: "1x1"
   top_module: "tt_um_denzel_arcade"
   source_files:
@@ -18,11 +18,11 @@ project:
     - "pacman_wall.v"
     - "pacman_renderer.v"
 pinout:
-  ui[0]: "Left / menu back (active high)"
-  ui[1]: "Right / menu new game (active high)"
-  ui[2]: "Up (active high)"
-  ui[3]: "Down (active high)"
-  ui[4]: "Start / serve / restart (active high)"
+  ui[0]: "Left (active high)"
+  ui[1]: "Right (active high)"
+  ui[2]: "Up / increase difficulty (active high)"
+  ui[3]: "Down / decrease difficulty (active high)"
+  ui[4]: "Start / restart / close menu (active high)"
   ui[5]: "Menu / resume (active high)"
   ui[6]: "Unused; tie low"
   ui[7]: "Unused; tie low"

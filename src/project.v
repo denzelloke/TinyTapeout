@@ -12,13 +12,16 @@ module tt_um_denzel_arcade (
 );
   reg [18:0] divider;
   // Maximal-length x^19+x^18+x^17+x^14+1 sequence, seed 1.
-  // Terminal is reached after 419999 shifts: one tick per 420000 clocks.
-  wire tick = divider == 19'h1c4d;
+  // Terminal is reached after 333332 shifts: one tick per 333333 clocks.
+  wire tick = divider == 19'h207d9;
   always @(posedge clk)
     if (!rst_n || tick) divider <= 19'd1;
     else divider <= {divider[17:0], divider[18] ^ divider[17] ^ divider[16] ^ divider[13]};
   wire [5:0] held, press;
   wire menu, game_reset;
+  wire [3:0] difficulty;
+  wire [3:0] score_ones;
+  wire score_tens;
   arcade_ui ui (
       clk,
       rst_n,
@@ -28,7 +31,8 @@ module tt_um_denzel_arcade (
       held,
       press,
       menu,
-      game_reset
+      game_reset,
+      difficulty
   );
   reg controls_ready;
   always @(posedge clk) begin
@@ -86,7 +90,10 @@ module tt_um_denzel_arcade (
       query_x,
       query_y,
       wall_pixel,
-      engine_busy
+      engine_busy,
+      difficulty,
+      score_ones,
+      score_tens
   );
   wire [8:0] x;
   wire [7:0] y;
@@ -114,7 +121,10 @@ module tt_um_denzel_arcade (
       menu,
       state,
       rgb_pac,
-      rgb
+      rgb,
+      difficulty,
+      score_ones,
+      score_tens
   );
   wire sclk, mosi, dc, cs_n, lcd_reset;
   ili9341_display display (

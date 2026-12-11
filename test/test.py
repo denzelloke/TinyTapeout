@@ -12,8 +12,8 @@ async def lcd_startup(dut):
     assert int(dut.uio_oe.value) == 0x1f
     assert int(dut.uio_out.value) & 0x15 == 0x04
     dut.rst_n.value = 1
-    # 2 reset waits precede the first byte; simulation clk is 25 MHz.
-    await Timer(268, unit="ms")
+    # 2 reset waits precede the first byte; simulation clk is 20 MHz.
+    await Timer(265, unit="ms")
     assert int(dut.uo_out.value) == 0x49
     # Wait for SPI edges through the bundled output, allowing gate delays.
     value = 0

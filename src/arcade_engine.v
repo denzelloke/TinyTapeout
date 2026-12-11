@@ -28,15 +28,27 @@ module arcade_engine (
     won,
     output wire done,
     launch_saved,
-    output reg motion_phase,
+    output wire motion_phase,
     output wire [3:0] query_x,
     query_y,
     input wire query_wall,
-    output wire busy
+    output wire busy,
+    input wire [3:0] difficulty,
+    output reg [3:0] score_ones,
+    output reg score_tens
 );
+  reg [2:0] cadence;
+  assign motion_phase = cadence[0];
+  // Ghost decision uses the old count at IDLE; player uses the incremented count.
+  // Thermometer levels 0000,0001,0011,0111,1111 avoid arithmetic/decode.
+  wire ghost_move = difficulty[0] &&
+      (cadence[0] || difficulty[3]) &&
+      (cadence[1] || difficulty[2]) &&
+      (cadence[2] || difficulty[1]);
+  wire player_move = !difficulty[0] ? cadence[1:0] == 0 : !cadence[0];
   // Binary encoding avoids a flip-flop per microstep.
   (* fsm_encoding = "none" *) reg [3:0] phase;
-  // Ghost steps every second PLAY tick; Pacman steps every tick.
+  // Cadence is shared by player and ghost; difficulty sets their movement rates.
   reg [4:0] buttons;
   // Four legal neighbouring maze cells, in direction order.
   reg [3:0] flags;
@@ -106,6 +118,23 @@ module arcade_engine (
   wire power_eaten = pellet_clear &&
         ((pellets[`ARC_TELEPORT_LOWER_LEFT] && pellet_index == `ARC_TELEPORT_LOWER_LEFT) || (pellets[`ARC_TELEPORT_UPPER_RIGHT] && pellet_index == `ARC_TELEPORT_UPPER_RIGHT));
   wire ghost_contact = x[5:2] == a[5:2] && y[5:2] == b[5:2];
+  // Decimal 00..16: increment only when a previously present pellet is cleared.
+  always @(posedge clk) begin
+    if (!rst_n) begin
+      score_ones <= 0;
+      score_tens <= 0;
+    end else if (ena) begin
+      if (pellet_reset) begin
+        score_ones <= 0;
+        score_tens <= 0;
+      end else if (pellet_clear && pellets[pellet_index]) begin
+        if (score_ones == 9) begin
+          score_ones <= 0;
+          score_tens <= 1;
+        end else score_ones <= score_ones + 1'b1;
+      end
+    end
+  end
   genvar bi;
   generate
     for (bi = 0; bi < `ARC_BITMAP_SIZE; bi = bi + 1) begin : pellet_storage
@@ -124,7 +153,7 @@ module arcade_engine (
       buttons <= 0;
       flags <= 0;
       ghost_dir <= `ARC_DIR_LEFT;
-      motion_phase <= 0;
+      cadence <= 0;
       x <= `ARC_PAC_START;
       y <= `ARC_PAC_START;
       a <= `ARC_GHOST_START_X;
@@ -137,8 +166,8 @@ module arcade_engine (
         `ARC_STEP_IDLE:
         if (frame) begin
           buttons <= {launch, down, up, right, left};
-          if (state == `ARC_STATE_PLAY) motion_phase <= !motion_phase;
-          else motion_phase <= 0;
+          if (state == `ARC_STATE_PLAY) cadence <= cadence + 1'b1;
+          else cadence <= 0;
           lost <= ghost_contact && !power_eaten;
           won  <= pellets == 0;
           if ((state == `ARC_STATE_SERVE || state[1]) && launch) begin
@@ -157,8 +186,8 @@ module arcade_engine (
               ghost_dir <= `ARC_DIR_LEFT;
               phase <= aligned ? `ARC_STEP_P_SCAN : `ARC_STEP_P_STEP;
             end else begin
-              // Player steps every frame; ghost every other frame.
-              phase <= motion_phase ? (aligned ? `ARC_STEP_P_SCAN : `ARC_STEP_P_STEP) :
+              // Skip ghost microsteps on frames outside its selected cadence.
+              phase <= !ghost_move ? (aligned ? `ARC_STEP_P_SCAN : `ARC_STEP_P_STEP) :
                                     (ghost_aligned ? `ARC_STEP_G_SCAN : `ARC_STEP_G_STEP);
             end
           end else phase <= `ARC_STEP_FINISH;
@@ -186,13 +215,13 @@ module arcade_engine (
           phase <= aligned ? `ARC_STEP_P_SCAN : `ARC_STEP_P_STEP;
         end
         `ARC_STEP_P_CHOOSE: begin
-          direction <= wanted_open ? wanted : `ARC_DIR_STOP;
+          if (player_move) direction <= wanted_open ? wanted : `ARC_DIR_STOP;
           phase <= `ARC_STEP_P_STEP;
         end
         `ARC_STEP_P_STEP: begin
           // Stop even between cells, retaining heading so a later
           // held request can reach the next safe turning boundary.
-          if (|buttons[3:0]) begin
+          if (player_move && |buttons[3:0]) begin
             if (direction == `ARC_DIR_LEFT || direction == `ARC_DIR_RIGHT) x <= alu_result;
             else if (direction == `ARC_DIR_UP || direction == `ARC_DIR_DOWN) y <= alu_result;
           end

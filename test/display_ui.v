@@ -34,6 +34,7 @@ module display_ui;
   reg ena = 1;
   wire [5:0] held, press;
   wire menu, game_reset;
+  wire [3:0] difficulty;
   arcade_ui ui (
       clk,
       rst,
@@ -43,7 +44,7 @@ module display_ui;
       held,
       press,
       menu,
-      game_reset
+      game_reset,difficulty
   );
   integer n = 0, bitnum = 0, pixel_bytes = 0, frames = 0, resets = 0;
   reg [7:0] byte_value = 0;
@@ -141,21 +142,24 @@ module display_ui;
     repeat (4) @(negedge clk);
     rst = 1;
     if (!menu) $fatal(1, "Boot menu");
-    key(4);
-    key(8);
-    if (!menu || resets != 0) $fatal(1, "Directions affect menu");
-    buttons = 2;
-    repeat (30) sample;
-    if (menu || resets != 1) $fatal(1, "Held new-game repeats");
-    buttons = 0;
-    repeat (6) sample;
-    key(32);
-    if (!menu) $fatal(1, "Open menu");
-    key(1);
-    if (menu || resets != 1) $fatal(1, "Back resets game");
-    key(32);
-    key(2);
-    if (menu || resets != 2) $fatal(1, "New game");
+    if(difficulty!==0) $fatal(1,"Default difficulty");
+    key(8); if(resets!=0) $fatal(1,"Lower clamp reset");
+    buttons=4; repeat(30) sample;
+    if(difficulty!==1 || resets!=1 || !menu) $fatal(1,"Held difficulty repeats");
+    buttons=0; repeat(6) sample;
+    repeat(3) key(4);
+    if(difficulty!==15 || resets!=4) $fatal(1,"Upper level");
+    key(4); if(difficulty!==15 || resets!=4) $fatal(1,"Upper clamp");
+    repeat(4) key(8);
+    if(difficulty!==0 || resets!=8) $fatal(1,"Decrease difficulty");
+    key(1); key(2);
+    if(!menu || resets!=8) $fatal(1,"Unused menu arrows");
+    key(16);
+    if(menu || resets!=8) $fatal(1,"Start closes menu");
+    key(4);key(8);
+    if(difficulty!==0 || resets!=8) $fatal(1,"Play arrows change level");
+    key(32);key(32);
+    if(menu || resets!=8) $fatal(1,"Menu resume resets game");
     ena = 0;
     key(32);
     if (menu) $fatal(1, "Disabled UI");

@@ -1,99 +1,94 @@
-# Verification and fit — Pacman, GF26g, 1×1
+# Verification and fit — five-level Pacman, GF26g, 1×1
 
-Target: **Tiny Tapeout GF 26g**, GF180MCU, **one 1×1 tile**.
-Report date: 12 December 2026. This is a synthesis estimate and simulation report;
-routed ASIC signoff and physical LCD bring-up are still outstanding.
+Target remains **Tiny Tapeout GF 26g**, GF180MCU, **one 1×1 tile**.
+Report date: 12 December 2026. The previous revision passed the official build;
+that result does not certify the changed RTL. The first changed layout fits; final 20 MHz physical validation is pending.
 
-## Measured area
+## Current implementation
 
-Native Yosys 0.33 and ABC, flattened mapping to the public GF180
-mcu7t5v0 TT / 25°C / 3.3 V library, using `scripts/synth.sh`:
+- Five speed settings use four thermometer-coded level bits and one shared
+  three-bit cadence counter. No multipliers, division or extra maze storage.
+- A five-bit decimal counter scores each previously present pellet once, 00–16.
+  The two digits share a small segment decoder with the yellow level selector.
+  White 12×20 score digits sit below the maze; no framebuffer or font ROM is added.
+- Changing difficulty resets the entire session. Opening/closing the menu alone
+  preserves it. Existing six-button and LCD pin assignments are unchanged.
+- Colour, shading, directional mouth and animated ghost feet remain. Sprite
+  coordinate bounds are factored before local shape tests to reduce logic.
+- The LCD initialization table treats indices beyond 34 as unreachable. The
+  sequencer is tested to issue exactly the same initialization and frame bytes.
+- Tile size and placement target (60%) are unchanged. Rated clock is now
+  **20 MHz**, with a **50 ns** constraint. The LFSR terminal is reached after
+  333,332 shifts, generating a tick every 333,333 clocks (approximately 60 Hz).
+  This preserves game speeds and startup waits; SPI becomes 5 MHz / about 4 fps.
 
-| Measurement | Result |
+## Local synthesis estimate
+
+Native Yosys 0.33 / ABC with the complete GF180 mcu7t5v0 TT / 25°C / 3.3 V
+library, using `scripts/synth.sh`:
+
+| Revision | Cell area |
 | --- | ---: |
-| Previous three-game design | 49,424.928 µm² |
-| Pacman-only mapped cells | 1,425 |
-| Pacman-only cell area | 31,064.2752 µm² |
-| Reduction | 37.1% |
-| Synthesis structural checks | 0 problems |
-| Nominal published block envelope | 361.20 × 160.72 µm |
-| Estimated core after VDD power gate and placement margins | 51,966.97 µm² |
-| Estimated core utilization | 59.78% |
-| Configured placement target | 60% |
+| Approved Pacman-only baseline, local mapping | 31,064.2752 µm² |
+| Five levels and numeric score, local mapping | 32,236.5120 µm² |
+| Increase | 1,172.2368 µm² (3.77%) |
+| Actual baseline core area from official build | 51,967 µm² |
+| New mapped area / baseline core | 62.03% |
 
-**The synthesis estimate is now below the 60% target for a 1×1 tile.**
-The estimated margin to that target is only 116 µm². Clock-tree
-cells, taps, buffering and timing repair can consume it. This does **not** certify
-that the final design fits or meets timing. The actual GF26g floorplan and
-shuttle-pinned PDK must be used for the final build.
+Local structural checks report zero problems. This estimate exceeds the 60%
+placement target; that target is not the tile's geometric area limit. Placement,
+routing, repair and timing must be checked on this revision before fabrication.
+Do not treat local synthesis as routed signoff.
 
-Geometry calculation uses the published GF mux generator: subtract 14.56 µm
-VDD power-gate allocation, then 6.72 µm horizontal and 7.84 µm vertical placement
-margins. It is a conservative planning estimate, not a routed report.
+## Approved baseline evidence
 
-## Implementation changes
+GitHub GDS run **48841378343**, commit
+`6d5e7d7a54224c1082c35fe966fcccee3666bb44`, completed successfully.
+Downloaded reports show core area 51,967 µm², synthesis area 30,860.1216 µm²,
+zero final route/Magic DRC errors, zero LVS errors and zero reported flow errors.
+The placer automatically raised the requested 60% density to 72% for the
+baseline; 60% is a placement preference, not the physical tile limit.
+Final standard-cell utilization was 80.3194%, including physical implementation
+cells; this is a different metric from the initial placement target.
 
-- Removed both paddle games, their renderer, serial gamepad decoder and all VGA
-  timing modules. Pruned their constants, manifests, obsolete tests and previews.
-- Dedicated Pacman engine retains movement, legal turns, ghost chase, pellets,
-  teleport pickup priority, life loss, victory and restart semantics.
-- Preserved coloured sprite masks, shading, directional mouth, ghost eyes and
-  animated feet. Animation follows each character's movement rather than a
-  separate counter. Stationary characters keep their current animation phase.
-- Replaced game selection/text with a compact icon pause screen. Left/Menu
-  resumes; Right starts a new session. Four directions and Start retain their pins.
-- Shared the maze-wall decoder between gameplay and display. SPI waits before a
-  pixel load while the engine uses it; no pause is inserted within an SPI byte.
-  When ena=0, the decoder returns to the renderer and LCD output continues.
-- Shared startup-delay timing with the 60 Hz tick, reused the LCD horizontal
-  counter for initialization indexing, and serialized the six-bit palette
-  directly into RGB565. This preserves the displayed colours.
-- Used a 19-bit LFSR with a verified terminal to generate exactly one gameplay
-  tick per 420,000 input clocks. Compacted engine phases and removed an unnecessary
-  arithmetic pipeline register. Final timing still requires STA.
+Despite the successful workflow, its worst slow-corner setup slack was
+**−5.7986 ns** at the 39.682 ns constraint. Therefore a green workflow alone is
+not proof of timing closure at every corner. The changed design needs its own
+routed report, including explicit review of setup/hold slack.
 
-## Verification
+## First changed layout (25.2 MHz)
 
-The five portable RTL suites pass: full SPI initialization/frame ordering with
-pixel-load stalls; UI/held buttons; Pacman integration with pause, new game,
-restart and enable handling; 10,000 frames against an independent behavioural
-reference; pellets/teleports and collision priority; directional mouth, shading,
-ghost eyes and animated feet. Mid-update ena pause is explicitly checked.
+Run **48846962964**, commit `7ba43aea8429fe79e175f353f93dc8df90aeae00`,
+completed its GDS job successfully with zero route/Magic DRC errors, zero LVS
+errors and zero flow errors. The same 51,967 µm² core contains 43,311.3 µm²
+of standard cells (83.3439% final utilization).
+Worst setup slack was −5.6456 ns; worst hold slack was +0.3749 ns.
 
-The production-timer external-pin cocotb startup test also passed (1 test,
-0 failures), checking reset, output enables, lives and the first SPI command.
-Manifest source/pin checks and `git diff --check` passed.
+To satisfy timing without a larger pipeline, the final design targets 20 MHz.
+The divider terminal and production test clock are adjusted together. A fresh
+physical build is required because the changed divider can affect placement.
 
-The new Pacman playfield preview images are **pixel-identical** to the previous
-colour revision for the same animation phases. Pause-screen icons are new.
-The LFSR terminal was independently checked to first occur after 419,999 shifts,
-giving a 420,000-clock tick period including the reload cycle.
+## Functional checks
 
-Run `python3 test/run_checks.py`; `make -C test` runs the production-timer
-external-pin startup test. The GF180 gate-level and precheck jobs remain enabled
-in CI but have not been run against a routed netlist for this revision.
+Eight portable RTL suites cover every score 00–16 and level numeral, actual
+movement rates, full SPI initialization and 76,800-pixel ordering, held controls,
+level change/reset, menu pause, mid-update enable pause, restart, 50,000 combined
+frames against an independent gameplay/score model, pellet/teleport collision
+priority, and sprite details. The production-timer cocotb startup test checks
+reset, enables, lives and the first SPI command. See `test/README.md`.
 
-## Submission format and remaining gates
+One million randomized renderer vectors matched the approved renderer exactly,
+including animation phases, shading and coordinate boundaries. Preview images
+are generated from the RTL, with the new score and selector.
 
-`info.yaml` remains schema version 6 and tiles `1x1`. All active sources are
-listed explicitly. The top retains `tt_um_denzel_arcade` to preserve dev-kit
-project identity. Standard Tiny Tapeout ports and six-button/LCD pin mapping
-are unchanged. Clock is 25.2 MHz; the timing constraint is 39.682 ns.
+## Reproduction and remaining gates
 
-The existing official GF template uses `ttgf26c` action tags with `gf180mcuD`;
-these tags are retained. Confirm the GF26g portal's required template at submission.
-LibreLane/OpenROAD and the full target PDK are not installed locally, so there
-is no local GDS, placement, routing, DRC/LVS or final timing result.
+Run `python3 test/run_checks.py` and `make -C test`. For local mapping, supply
+`YOSYS`, `ABC` and a complete GF180 liberty file to `scripts/synth.sh`.
+The official GDS, precheck and gate-level workflows must pass for the final code,
+with timing reports reviewed separately. A physical ILI9341 module and human
+playtesting are still needed to verify wiring and difficulty balance.
 
-Before fabrication: run the official GF26g GDS/precheck/gate-level workflow on
-this revision and resolve any density or timing failures. Then verify the exact
-ILI9341 module and buttons using the FPGA simulator. Full-screen SPI uploads
-remain about 5 fps with live-state tearing possible, while gameplay runs at 60 Hz.
-
-## Sources
-
-- [GF template](https://github.com/TinyTapeout/ttgf-verilog-template/blob/main/.github/workflows/gds.yaml)
-- [GF mux geometry](https://github.com/TinyTapeout/tt-multiplexer/blob/main/cfg/gf180mcuD.yaml)
-- [Mux block geometry code](https://github.com/TinyTapeout/tt-multiplexer/blob/main/py/tt/elements.py)
-- [Tiny Tapeout FAQ](https://tinytapeout.com/faq/)
-- [ILI9341 datasheet](https://cdn-shop.adafruit.com/datasheets/ILI9341.pdf)
+The manifest retains schema 6, `tiles: 1x1`, standard TT ports and the existing
+`tt_um_denzel_arcade` identity. The existing official GF workflow action tags
+and GF180 PDK target remain unchanged.

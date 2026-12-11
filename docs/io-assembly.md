@@ -22,11 +22,11 @@ infer a module's pin order from another seller's photo.
 
 | ASIC input | Button | In game | In menu |
 | --- | --- | --- | --- |
-| ui[0] | Left | Move left | Back/resume |
-| ui[1] | Right | Move right | Start a fresh Pacman session |
-| ui[2] | Up | Pacman up | Unused |
-| ui[3] | Down | Pacman down | Unused |
-| ui[4] | Start | Start / restart | Unused |
+| ui[0] | Left | Move left | Unused |
+| ui[1] | Right | Move right | Unused |
+| ui[2] | Up | Pacman up | Increase difficulty (resets session) |
+| ui[3] | Down | Pacman down | Decrease difficulty (resets session) |
+| ui[4] | Start | Start / restart | Close selector |
 | ui[5] | Menu | Open menu and pause | Close menu and resume |
 | ui[6:7] | None | Unused; tie low | Unused |
 
@@ -78,7 +78,7 @@ Leave the dev kit microcontroller pins connected to these LCD signals as inputs.
 
 ## Remaining signals
 
-- clk: **25.2 MHz**; synchronous active-low rst_n reset, clock running during reset.
+- clk: **20 MHz**; synchronous active-low rst_n reset, clock running during reset.
 - ena: supplied by the dev kit; low pauses gameplay/UI while LCD output continues.
 - OUTPUT drives the onboard seven-segment lives indicator: uo[0]=top (3 lives),
   uo[6]=middle (2–3), uo[3]=bottom (1–3). Other outputs are low.
@@ -89,19 +89,26 @@ Leave the dev kit microcontroller pins connected to these LCD signals as inputs.
 
 1. With power off, connect common ground, buttons and LCD using the tables.
 2. Set INPUT DIPs OFF, select this project in the dev kit, enable manual inputs,
-   set 25.2 MHz and release reset after several clock cycles.
+   set 20 MHz and release reset after several clock cycles.
 3. LCD initialization takes about **0.55–0.57 seconds**, then the pause screen is drawn.
-4. The pause screen shows two arrow cards and yellow pause bars. **Right** begins
-   a fresh Pacman session; **Left** or **Menu** resumes the current session.
-   On first boot either route leads to Pacman's ready state.
-5. Release all buttons, then press **Start** to play. A cyan play triangle marks
-   the ready state. Menu pauses gameplay. Up/Down do nothing in the pause screen.
-6. After losing a life, release and press Start to play again. At an end state,
-   press Start to restore three lives, release, then press again to play.
-   A red cross marks game over; a yellow trophy marks victory. The original
-   red/green central status bars remain visible.
+4. The boot/pause screen shows a **yellow level number**, initially **1**.
+   **Up/Down** choose levels 1–5. Changing the level resets the score, pellets,
+   positions and three lives; it does not start movement. At either endpoint,
+   pressing further has no effect and does not reset the session.
+5. **Start** or **Menu** closes the selector. Release all buttons, then press
+   **Start** to play. A cyan bar below the maze marks the ready state. During
+   play, Menu pauses; closing it without changing level resumes the same game.
+6. The **white number below the maze** is the score, 00–16. Every pellet is one
+   point, including the large cyan teleport pellets. A lost life preserves score.
+   After losing a life, release and press Start to play again. At game over or
+   victory, press Start to restore three lives and score 00, release, then press
+   again to play. Central red/green bars indicate game over/victory.
+7. Level 1 has slow Pacman movement and a stationary ghost. Levels 2–5 increase
+   ghost speed; at level 5 it moves twice as fast as Pacman. See
+   [game rules and speed table](info.md#difficulty-selector). There is no stored
+   high score, automatic progression or separate map per difficulty.
 
-LCD setup: SPI mode 0, MSB first, **6.3 MHz** at the intended clock; RGB565;
+LCD setup: SPI mode 0, MSB first, **5 MHz** at the intended clock; RGB565;
 MADCTL=0x28 (landscape, BGR), column range 0–319, page range 0–239.
 The driver sends hardware reset, software reset, power/VCOM and frame/display
 configuration, RGB565 selection, sleep-out and display-on with reset waits of eight 60 Hz ticks and software/sleep-out waits of nine ticks. A blank, mirrored or wrong-colour display requires checking the
@@ -109,9 +116,9 @@ exact module controller, straps and initialization before fabrication.
 
 ## Performance and validation limits
 
-Gameplay updates at 60 Hz. Full-screen SPI uploads take about **201 ms**
-(about **5 frames/s**). The engine is independent of LCD transfer, so movement
-stays at the original speed but is displayed at a lower frame rate. Graphics are generated
+Gameplay updates at 60 Hz. Full-screen SPI uploads take about **251 ms**
+(about **4 frames/s**). The engine is independent of LCD transfer, so movement
+follows the selected difficulty but is displayed at a lower frame rate. Graphics are generated
 from live state without a framebuffer; moving objects or menu transitions can
 tear during an upload. Mouth and feet animate with movement, but this is not a 60 fps display.
 Faster visual updates would require region-based drawing or a different interface.

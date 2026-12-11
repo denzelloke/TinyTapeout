@@ -8,10 +8,11 @@ module pellets;
     wire [15:0] remaining;
     wire [1:0] lives,state;
     wire lost,won,done,launch_saved;
+    wire [3:0] ones;wire tens;
     wire [3:0] qx,qy;wire wall;
     pacman_wall walls(qx,qy,wall);
     arcade_engine engine(clk,rst_n,ena,frame,1'b0,1'b0,1'b0,1'b0,
-        launch,state,x,y,a,b,remaining,,lost,won,done,launch_saved,,qx,qy,wall,);
+        launch,state,x,y,a,b,remaining,,lost,won,done,launch_saved,,qx,qy,wall,,4'd3,ones,tens);
     arcade_session session(clk,rst_n,ena,done,launch_saved,lost,won,lives,state,);
     reg [8:0] pixel_x;
     reg [7:0] pixel_y;
@@ -66,12 +67,12 @@ module pellets;
             c=1+4*(i%4); r=1+2*(i/4);
             engine.x=c*4; engine.y=r*4; engine.a=56; engine.b=40;
             tick; expected=expected & ~(16'b1<<i);
-            if(remaining!==expected) $fatal(1,"Wrong pellet cleared: %0d",i);
+            if(remaining!==expected || 10*tens+ones!=i+1) $fatal(1,"Wrong pellet/score: %0d",i);
             pixel_x=32+c*16+7; pixel_y=16+r*16+7; #1;
             if(rgb!==0) $fatal(1,"Eaten pellet still drawn: %0d",i);
             if(i<15) begin
                 tick;
-                if(remaining!==expected || state!==1) $fatal(1,"Repeated visit or early win");
+                if(remaining!==expected || state!==1 || 10*tens+ones!=i+1) $fatal(1,"Repeated visit or early win");
             end
         end
         tick;
@@ -79,13 +80,13 @@ module pellets;
         pixel_x=128; pixel_y=120; #1;
         if(rgb!==6'b001100) $fatal(1,"Win indicator not green");
         launch=1; tick; launch=0;
-        if(state!==0 || remaining!==16'hffff) $fatal(1,"Win restart did not refill pellets");
+        if(state!==0 || remaining!==16'hffff || ones!==0 || tens!==0) $fatal(1,"Win restart did not refill pellets");
         launch=1; tick; launch=0; tick;
         expected=remaining;
         engine.a=x; engine.b=y; tick;
-        if(lives!==2 || state!==0 || remaining!==expected) $fatal(1,"Life loss reset pellets");
+        if(lives!==2 || state!==0 || remaining!==expected || ones!==1 || tens!==0) $fatal(1,"Life loss reset pellets");
         launch=1; tick; launch=0;
-        if(remaining!==expected) $fatal(1,"Respawn reset pellets");
+        if(remaining!==expected || ones!==1 || tens!==0) $fatal(1,"Respawn reset pellets/score");
         // Game-over restart refills the same bank.
         session.state=2; launch=1; tick; launch=0;
         if(remaining!==16'hffff || lives!==3 || state!==0) $fatal(1,"Game-over restart");
@@ -94,7 +95,7 @@ module pellets;
         for(j=0;j<2;j=j+1) for(i=0;i<2;i=i+1) begin
             reset; launch=1; tick; launch=0;
             engine.x=j ? 52 : 4; engine.y=j ? 4 : 28; engine.a=20; engine.b=4;
-            engine.motion_phase=i; ena=0; tick;
+            engine.cadence=i ? 1 : 3; ena=0; tick;
             if(a!==20 || b!==4 || remaining[j ? 3 : 12]!==1)
                 $fatal(1,"Disabled engine teleported ghost or collected pellet");
             ena=1; tick;
@@ -103,11 +104,11 @@ module pellets;
             pixel_x=101; pixel_y=5; #1;
             if(rgb[5:4]!==2'b11 || rgb[3:2]>1) $fatal(1,"Teleported ghost is not red");
             // The cleared pellet cannot teleport again.
-            engine.a=20; engine.b=4; engine.motion_phase=1; tick;
+            engine.a=20; engine.b=4; engine.cadence=1; tick;
             if(a!==20 || b!==4) $fatal(1,"Consumed pellet teleported again");
             // Normal chase resumes on the next ghost movement frame.
             engine.x=4; engine.y=4; engine.a=20; engine.b=4;
-            engine.ghost_dir=1; engine.motion_phase=0; tick;
+            engine.ghost_dir=1; engine.cadence=3; tick;
             if(a!==19 || b!==4) $fatal(1,"Ghost did not resume normal chase");
         end
         // Fresh pickup protects even if the ghost occupies the same cell.
@@ -129,7 +130,7 @@ module pellets;
         // An ordinary pellet does not teleport the ghost.
         reset; launch=1; tick; launch=0;
         engine.x=20; engine.y=4; engine.a=36; engine.b=4;
-        engine.motion_phase=1; tick;
+        engine.cadence=1; tick;
         if(a!==36 || b!==4 || remaining[1]!==0)
             $fatal(1,"Ordinary pellet teleported ghost or failed collection");
         // Teleport pellet as final food still wins, even with simultaneous contact.
@@ -138,7 +139,7 @@ module pellets;
         if(state!==3 || lives!==3 || remaining!==0)
             $fatal(1,"Final teleport pellet/contact failed victory");
         launch=1; tick; launch=0;
-        if(state!==0 || remaining!==16'hffff) $fatal(1,"Restart did not restore teleport pellet");
+        if(state!==0 || remaining!==16'hffff || ones!==0 || tens!==0) $fatal(1,"Restart did not restore teleport pellet");
         $display("PASS: 16 pellets, rendering, collection, no aliases, pause, win, lives, restart");
         $finish;
     end

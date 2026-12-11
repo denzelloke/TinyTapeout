@@ -41,16 +41,19 @@ module pacman_renderer (
   wire [7:0] sy = y - 8'd16 - pac_y;
   wire [8:0] gx = x - 9'd32 - {1'b0, ghost_x};
   wire [7:0] gy = y - 8'd16 - ghost_y;
-  wire pac_shape=sx>=3 && sx<=12 && sy>=3 && sy<=12 &&
-        !((sx<5 || sx>10) && (sy<5 || sy>10));
-  wire [3:0] dx = sx[3] ? sx[3:0] - 4'd8 : 4'd7 - sx[3:0];
-  wire [3:0] dy = sy[3] ? sy[3:0] - 4'd8 : 4'd7 - sy[3:0];
-  wire mouth=anim && ((pac_dir==1 && sx<8 && dy<=dx) ||
-        (pac_dir==2 && sx>=8 && dy<=dx) ||
-        (pac_dir==3 && sy<8 && dx<=dy) || (pac_dir==4 && sy>=8 && dx<=dy));
-  wire ghost_shape=gx>=3 && gx<=12 && gy>=3 && gy<=13 &&
-        !(gy<5 && (gx<5 || gx>10)) && !(gy==13 && (gx[1]^ghost_anim));
-  wire eye = (gx == 5 || gx == 6 || gx == 9 || gx == 10) && (gy == 6 || gy == 7 || gy == 8);
+  wire pac_window = sx[8:4] == 0 && sy[7:4] == 0;
+  wire ghost_window = gx[8:4] == 0 && gy[7:4] == 0;
+  wire [3:0] px = sx[3:0], py = sy[3:0], hx = gx[3:0], hy = gy[3:0];
+  wire pac_shape=pac_window && px>=3 && px<=12 && py>=3 && py<=12 &&
+        !((px<5 || px>10) && (py<5 || py>10));
+  wire [2:0] dx = px[2:0] ^ {3{!px[3]}};
+  wire [2:0] dy = py[2:0] ^ {3{!py[3]}};
+  wire mouth=anim && ((pac_dir==1 && !px[3] && dy<=dx) ||
+        (pac_dir==2 && px[3] && dy<=dx) ||
+        (pac_dir==3 && !py[3] && dx<=dy) || (pac_dir==4 && py[3] && dx<=dy));
+  wire ghost_shape=ghost_window && hx>=3 && hx<=12 && hy>=3 && hy<=13 &&
+        !(hy<5 && (hx<5 || hx>10)) && !(hy==13 && (hx[1]^ghost_anim));
+  wire eye = (hx == 5 || hx == 6 || hx == 9 || hx == 10) && (hy == 6 || hy == 7 || hy == 8);
   // Three 4x4 life squares, spaced eight pixels apart at (32,12).
   wire life_icon = y[7:2] == `ARC_LIVES_Y_BIN && x[8:5] == `ARC_LIVES_X_BIN && !x[2] && x[4:3] < lives;
   always @* begin
@@ -61,12 +64,12 @@ module pacman_renderer (
         else if (pellet) rgb = power_pellet ? `ARC_RGB_CYAN : `ARC_RGB_YELLOW;
       end
       if (ghost_shape) begin
-        rgb = gx < 6 ? 6'b11_01_10 : (gx > 10 ? 6'b10_00_01 : 6'b11_00_01);
-        if (eye) rgb = (gy == 8 && (gx == 6 || gx == 10)) ? 6'b00_00_01 : 6'b11_11_11;
+        rgb = hx < 6 ? 6'b11_01_10 : (hx > 10 ? 6'b10_00_01 : 6'b11_00_01);
+        if (eye) rgb = (hy == 8 && (hx == 6 || hx == 10)) ? 6'b00_00_01 : 6'b11_11_11;
       end
       if (pac_shape && !mouth) begin
-        rgb = sy < 6 ? 6'b11_11_10 : (sy > 10 ? 6'b10_10_00 : 6'b11_11_00);
-        if (sy == 5 && sx == 8) rgb = 0;
+        rgb = py < 6 ? 6'b11_11_10 : (py > 10 ? 6'b10_10_00 : 6'b11_11_00);
+        if (py == 5 && px == 8) rgb = 0;
       end
       if (life_icon) rgb = `ARC_RGB_WHITE;
       if (state[1] && x[8:6] == `ARC_BANNER_X_BIN && y[7:3] == `ARC_BANNER_Y_BIN)
