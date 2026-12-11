@@ -36,7 +36,8 @@ module reference_pacman_game (
     output reg [7:0] score,
     output wire lost,
     output reg [15:0] pellets,
-    output wire won
+    output wire won,
+    input wire [2:0] difficulty
 );
     localparam SERVE=2'd0, PLAY=2'd1;
     localparam STOP=3'd0, LEFT=3'd1, RIGHT=3'd2, UP=3'd3, DOWN=3'd4;
@@ -44,10 +45,14 @@ module reference_pacman_game (
     wire power_eaten = state == PLAY &&
         ((cell_x == 1 && cell_y == 7 && pellets[12]) ||
          (cell_x == 13 && cell_y == 1 && pellets[3]));
-    reg motion_phase;
+    integer frames;
+    wire player_step = difficulty==0 ? frames%4==3 : frames%2==1;
+    wire ghost_step = difficulty==1 ? frames%8==7 :
+                      difficulty==2 ? frames%4==3 :
+                      difficulty==3 ? frames%2==1 : difficulty==4;
     always @(posedge clk) begin
-        if (!rst_n) motion_phase <= 0;
-        else if (ena && frame) motion_phase <= state == PLAY ? !motion_phase : 1'b0;
+        if(!rst_n) frames<=0;
+        else if(ena && frame) frames<=state==PLAY ? frames+1 : 0;
     end
     reg [2:0] ghost_dir;
 
@@ -112,6 +117,12 @@ module reference_pacman_game (
     assign lost = contact && !power_eaten;
 
     assign won = pellets == 0;
+    // Independent score specification: count missing food bits, no BCD counter.
+    integer food;
+    always @* begin
+        score=0;
+        for(food=0;food<16;food=food+1) if(!pellets[food]) score=score+1;
+    end
     integer pellet_number;
     always @(posedge clk) begin
         if (!rst_n) pellets <= 16'hffff;
@@ -130,7 +141,7 @@ module reference_pacman_game (
             pac_x <= 16; pac_y <= 16; ghost_x <= 224; ghost_y <= 160;
             pac_dir <= RIGHT;
             ghost_dir <= LEFT;
-            score <= 0;
+
         end else if (ena && frame) begin
             case (state)
                 SERVE: begin
@@ -142,16 +153,16 @@ module reference_pacman_game (
                     end
                 end
                 PLAY: begin
-                    pac_dir <= move_dir;
-                    if (left || right || up || down) begin
+                    if(player_step) pac_dir <= move_dir;
+                    if (player_step && (left || right || up || down)) begin
                         pac_x <= next_x; pac_y <= next_y;
                     end
                     if (power_eaten) begin
                         ghost_x <= 224; ghost_y <= 160; ghost_dir <= LEFT;
-                    end else if (!motion_phase) begin
+                    end else if (ghost_step) begin
                     ghost_x <= ghost_next_x; ghost_y <= ghost_next_y;
                     if (ghost_aligned) ghost_dir <= ghost_turn;
-                    if (aligned) score <= score + 1'b1;
+
                     end
                 end
                 default: begin
@@ -159,7 +170,7 @@ module reference_pacman_game (
                         pac_x <= 16; pac_y <= 16; ghost_x <= 224; ghost_y <= 160;
                         pac_dir <= RIGHT;
                         ghost_dir <= LEFT;
-                        score <= 0;
+
                     end
                 end
             endcase

@@ -42,12 +42,14 @@ module integration;
     rst = 1;
     repeat (6) frame;
     if (oe !== 8'h1f || uo !== 8'h49 || !dut.menu) $fatal(1, "Initial IO/menu/lives");
-    for (i = 0; i < 3; i = i + 1) begin
+    for (i = 0; i < 5; i = i + 1) begin
       if (i > 0) begin
         key(32);
-        key(8);
+        key(4);
       end
-      key(2);
+      if(dut.difficulty!==((1<<i)-1) || dut.score_ones!==0 || dut.score_tens!==0)
+        $fatal(1,"Difficulty/reset score");
+      key(16);
       if (dut.menu || dut.state !== 0 || dut.lives !== 3) $fatal(1, "New game iteration %d", i);
       if (dut.gx !== 4 || dut.gy !== 4) $fatal(1, "Pacman reset positions");
       key(16);
@@ -58,7 +60,7 @@ module integration;
       positions = {dut.gx, dut.gy, dut.ga, dut.gb};
       repeat (20) frame;
       if ({dut.gx, dut.gy, dut.ga, dut.gb} !== positions) $fatal(1, "Menu fails to pause");
-      key(1);
+      key(32);
       if (dut.menu) $fatal(1, "Back");
       ena = 0;
       positions = {dut.gx, dut.gy, dut.ga, dut.gb};

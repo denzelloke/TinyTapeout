@@ -77,7 +77,7 @@ module ili9341_display #(
       32: command = 9'h100;
       33: command = 9'h1ef;
       34: command = 9'h02c;
-      default: command = 9'h000;
+      default: command = 9'bxxxxxxxxx;  // Unreachable: sequencer uses indices 0..34 only.
     endcase
   end
   always @(posedge clk) begin

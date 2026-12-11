@@ -6,6 +6,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 TEST = ROOT / "test"
 checks = {
+    "numbers": ["arcade_overlay.v"],
+    "difficulty": ["arcade_engine.v", "pacman_wall.v"],
     "sprites": ["pacman_renderer.v", "pacman_wall.v"],
     "display_ui": ["arcade_ui.v", "ili9341_display.v"],
     "integration": [p.name for p in SRC.glob("*.v")],

@@ -5,10 +5,13 @@ Run `python3 test/run_checks.py` from any directory with Icarus Verilog on PATH.
 - `display_ui.v`: complete ILI9341 initialization and full 76,800-pixel upload,
   RGB byte ordering, frame wrap, reset abort, menu navigation and held buttons.
   Shortened reset waits keep this test fast; production waits are unchanged.
-- `integration.v`: top-level new-game/start/reset for Pacman, menu pause/back,
+- `integration.v`: top-level new-game/start/reset for Pacman, difficulty reset, menu pause/resume,
   enable pause, lives and restart. Accelerates the gameplay tick in simulation.
-- `compare.v`: 10,000 Pacman frames against the original behavioural reference.
+- `compare.v`: 10,000 Pacman frames at each of five levels against an independent
+  behavioural reference (50,000 total), including score/popcount equivalence.
 - `pellets.v`: collection, teleport, collision priority, lives, restart and rendering.
+- `numbers.v`: all decimal scores 00–16 and selector digits 1–5, at pixel level.
+- `difficulty.v`: actual player/ghost coordinate updates at all five rates.
 - `sprites.v`: mouth in four directions, body shading, ghost eyes and animated feet.
 
 `make -C test` runs the cocotb external-pin startup test with the production reset

@@ -34,7 +34,7 @@ module preview;
       menu,
       2'd1,
       maze,
-      rgb
+      rgb,4'd3,4'd7,1'b0
   );
   integer f, i, j, k;
   initial begin
